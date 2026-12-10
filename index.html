@@ -282,7 +282,8 @@ main{padding:18px max(1.5vw,12px) 40px}
 </aside>
 </div>
 <div class="toast" id="toast"></div>
-<div id="login" hidden style="position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:#0f0d0bf2;backdrop-filter:blur(6px)">
+<style>#login{display:grid}#login[hidden]{display:none}</style>
+<div id="login" hidden style="position:fixed;inset:0;z-index:40;place-items:center;background:#0f0d0bf2;backdrop-filter:blur(6px)">
   <div class="panel" style="padding:32px;text-align:center;max-width:360px;display:flex;flex-direction:column;gap:16px;align-items:center">
     <svg style="width:64px;height:64px;fill:var(--rust);animation:spin 12s linear infinite"><use href="#g"/></svg>
     <h1 style="font-size:44px">SCRAP<span style="color:var(--glow)">YARD</span></h1>
