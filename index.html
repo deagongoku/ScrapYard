@@ -282,6 +282,12 @@ main{padding:18px max(1.5vw,12px) 40px}
 .vreel::after{content:"";position:absolute;top:50%;left:4px;right:4px;height:2px;margin-top:-1px;background:var(--glow);box-shadow:0 0 12px var(--glow)}
 .vstrip{display:flex;flex-direction:column;gap:6px;padding:0 6px;will-change:transform}
 .vstrip .it{width:100%;height:100px}
+.lobby{padding:14px 14px 0;display:flex;flex-direction:column;gap:6px;max-height:230px;overflow:auto}
+.lrow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:8px 10px;border-radius:10px;background:#ffffff08;border:1px solid transparent;animation:rise .3s}
+.lrow.sel{border-color:var(--glow)}.lrow button{min-height:38px}.lrow b{font-weight:700}
+.bhead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:12px 14px 0;font-family:"Barlow Condensed";font-size:20px}
+.bhead button{font-family:Barlow;font-size:15px}
+.vreel .jn{position:absolute;left:10px;right:10px;top:50%;transform:translateY(-50%);z-index:2;font-size:17px}
 .wl{display:flex;flex-wrap:wrap;gap:4px;min-height:22px}
 .wl span{font-size:11px;padding:2px 6px;border-radius:4px;background:#ffffff0a;border-left:3px solid var(--c);animation:pop .3s}
 </style>
@@ -292,11 +298,12 @@ main{padding:18px max(1.5vw,12px) 40px}
     <label>Crate<select id="cbCrate"></select></label>
     <div class="bset"><label>Rounds<select id="cbR"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select></label>
     <label>Mode<select id="cbN"><option value="2">1v1</option><option value="3">1v1v1</option><option value="4">1v1v1v1</option></select></label></div>
-    <button class="go" id="cbBtn">Battle</button>
+    <button class="go" id="cbBtn" hidden>Create battle</button>
+    <button id="cbBot">Quick vs bots</button>
     <div class="res" id="cbRes"></div>
-    <p class="tip">You battle bots. Ties split the pot.</p>
+    <p class="tip">Create a battle and your friends can join it from the lobby. Empty seats can be filled with bots. Ties split the pot.</p>
   </div>
-  <div class="fig" style="min-height:0"><div class="arena" id="arena"></div></div>
+  <div class="fig" style="min-height:0"><div class="lobby" id="lobby"></div><div class="bhead" id="bhead"></div><div class="arena" id="arena"></div></div>
   </div>
 </section>
 </div>
@@ -350,7 +357,7 @@ const $=s=>document.getElementById(s),fmt=n=>Math.floor(n).toLocaleString('en'),
 const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const GAMES=[['crash','Crash'],['mines','Mines'],['plinko','Plinko'],['blackjack','Blackjack'],['upgrader','Upgrader'],['cases','Crates'],['battle','Battles']];
 const GN=Object.fromEntries(GAMES);
-let db=null,usr=null,myId=null,myRef=null,me=null,local=false,players=[];
+let F={},unsub=null,lobbyOn=false,db=null,usr=null,myId=null,myRef=null,me=null,local=false,players=[];
 
 /* ---------- sound ---------- */
 let AC=null,muted=false;try{muted=localStorage.getItem('scrapyard_mute')=='1'}catch(e){}
@@ -645,32 +652,104 @@ kDraw();freeUI();
 
 /* ---------- case battles ---------- */
 const BOTS=['Bot Naked','Bot Roofcamper','Bot Zerg','Bot Bambi','Bot Doorcamper','Bot Oilrig'];
+const esc=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 $('cbCrate').innerHTML=CR.map((c,i)=>`<option value="${i}">${c.n} · ${fmt(c.price)}</option>`).join('');
-let cbBusy=false,cbCols=[];
+let cbBusy=false,cbCols=[],curId=null,curUnsub=null,lobby=[];const played=new Set(),claiming=new Set();
+const online=()=>!!(F.db&&myId&&!local&&me);
+const crOf=b=>CR[b.crate]||CR[0];
+const bCost=b=>crOf(b).price*(+b.rounds||1);
+const bDur=b=>(+b.rounds||1)*3750+800;
 const cbCost=()=>CR[+$('cbCrate').value].price*(+$('cbR').value);
-function cbLabel(){$('cbBtn').textContent=`Battle · ${fmt(cbCost())}`}
-function cbSetup(){const n=+$('cbN').value,bots=[...BOTS].sort(()=>Math.random()-.5),a=$('arena');a.style.setProperty('--n',n);
-  a.innerHTML=Array.from({length:n},(_,i)=>`<div class="col"><h3><span>${i?bots[i-1]:'You'}</span><span class="num">0</span></h3><div class="vreel"><div class="vstrip"></div></div><div class="wl"></div></div>`).join('');
+function cbLabel(){const c=fmt(cbCost());$('cbBtn').textContent=`Create battle · ${c}`;$('cbBot').textContent=`Quick vs bots · ${c}`;$('cbBtn').hidden=!online()}
+['cbCrate','cbR','cbN'].forEach(id=>$(id).onchange=cbLabel);
+const genRes=(n,R)=>Array.from({length:n*R},()=>pick());
+const botName=used=>{const f=BOTS.filter(x=>!used.includes(x));return f[Math.floor(Math.random()*f.length)]||'Bot'};
+const cbLock=on=>['cbBtn','cbBot','cbCrate','cbR','cbN'].forEach(id=>$(id).disabled=on);
+function refund(cost){me.coins+=cost;me.wagered-=cost;me.profit+=cost;save()}
+
+function drawArena(b,join){const a=$('arena');a.style.setProperty('--n',b.n);
+  a.innerHTML=b.slots.map((sl,i)=>`<div class="col"><h3><span>${sl?esc(sl.name):'Waiting…'}</span><span class="num">0</span></h3><div class="vreel"><div class="vstrip"></div>${!sl&&join?`<button class="go jn" data-slot="${i}">Join · ${fmt(bCost(b))}</button>`:''}</div><div class="wl"></div></div>`).join('');
   cbCols=[...a.children].map(el=>({el,tot:0,tEl:el.querySelector('h3 span:last-child'),strip:el.querySelector('.vstrip'),list:el.querySelector('.wl')}))}
-['cbCrate','cbR','cbN'].forEach(id=>$(id).onchange=()=>{cbLabel();if(!cbBusy)cbSetup()});cbSetup();cbLabel();
-function cbSpin(col,c){const win=pick(),items=Array.from({length:34},(_,i)=>i==30?win:(Math.random()<.12?4+Math.floor(Math.random()*2):pick())),s=col.strip;
+function cbSpin(col,c,win,instant){const s=col.strip,h=col.el.querySelector('.vreel').clientHeight;
+  if(instant){s.innerHTML=itHTML(c,win);s.style.transition='none';s.style.transform=`translateY(${(h-100)/2}px)`;s.children[0].classList.add('won');return}
+  const items=Array.from({length:34},(_,i)=>i==30?win:(Math.random()<.12?4+Math.floor(Math.random()*2):pick()));
   s.innerHTML=items.map(i=>itHTML(c,i)).join('');s.style.transition='none';s.style.transform='translateY(0)';void s.offsetWidth;
-  const h=col.el.querySelector('.vreel').clientHeight,off=30*106+50+(Math.random()-.5)*60-h/2;
-  s.style.transition=RM?'none':'transform 3s cubic-bezier(.08,.7,.1,1)';s.style.transform=`translateY(${-off}px)`;return win}
-const cbLock=on=>['cbBtn','cbCrate','cbR','cbN'].forEach(id=>$(id).disabled=on);
-$('cbBtn').onclick=async()=>{if(cbBusy)return;const c=CR[+$('cbCrate').value],R=+$('cbR').value,cost=cbCost();if(!take(cost))return;
-  cbBusy=true;cbLock(true);$('cbRes').textContent='';SFX.bet();cbSetup();
-  for(let r=0;r<R;r++){const wins=cbCols.map(col=>cbSpin(col,c));spinTicks(3000,30);await sleep(RM?100:3150);
+  const off=30*106+50+(Math.random()-.5)*60-h/2;s.style.transition=RM?'none':'transform 3s cubic-bezier(.08,.7,.1,1)';s.style.transform=`translateY(${-off}px)`}
+async function animate(b,instant){const c=crOf(b);
+  for(let r=0;r<b.rounds;r++){const wins=b.slots.map((_,i)=>b.res[r*b.n+i]||0);
+    cbCols.forEach((col,i)=>cbSpin(col,c,wins[i],instant));
+    if(!instant){spinTicks(3000,30);await sleep(RM?100:3150)}
     let top=0;cbCols.forEach((col,i)=>{const w=wins[i];col.tot+=BASE[w]*c.x;col.tEl.textContent=fmt(col.tot);top=Math.max(top,w);
-      const el=col.strip.children[30];el?.classList.add('won');const sp=document.createElement('span');sp.style.setProperty('--c',RAR[w]);sp.textContent=c.items[w];col.list.appendChild(sp);
-      if(w>=3&&el){const rc=el.getBoundingClientRect();burst(rc.left+rc.width/2,rc.top+rc.height/2,25,[RAR[w],'#fff'],6)}});
-    if(top>=4)SFX.win(5);else SFX.slot(top>=2?2:1);
-    const mx=Math.max(...cbCols.map(x=>x.tot));cbCols.forEach(col=>col.el.classList.toggle('lead',col.tot==mx));await sleep(RM?50:600)}
-  const pot=cbCols.reduce((a,x)=>a+x.tot,0),mx=Math.max(...cbCols.map(x=>x.tot)),ws=cbCols.filter(x=>x.tot==mx);
-  cbCols.forEach(col=>{col.el.classList.remove('lead');col.el.classList.add(col.tot==mx?'winner':'loser')});
-  const you=cbCols[0].tot==mx,pay=you?pot/ws.length:0;settle('battle',cost,pay);
-  result('cbRes',you,you?(ws.length>1?`Tie! Split pot +${fmt(pay)}`:`You take the pot +${fmt(pay)}`):`${ws[0].el.querySelector('h3 span').textContent} takes ${fmt(pot)}`);
-  cbBusy=false;cbLock(false)};
+      if(!instant){const el=col.strip.children[30];el?.classList.add('won');if(w>=3&&el){const rc=el.getBoundingClientRect();burst(rc.left+rc.width/2,rc.top+rc.height/2,25,[RAR[w],'#fff'],6)}}
+      const sp=document.createElement('span');sp.style.setProperty('--c',RAR[w]);sp.textContent=c.items[w];col.list.appendChild(sp)});
+    if(!instant){if(top>=4)SFX.win(5);else SFX.slot(top>=2?2:1);
+      const mx=Math.max(...cbCols.map(x=>x.tot));cbCols.forEach(col=>col.el.classList.toggle('lead',col.tot==mx));await sleep(RM?50:600)}}
+  const o=outcome(b);cbCols.forEach((col,i)=>{col.el.classList.remove('lead');col.el.classList.add(o.win.includes(i)?'winner':'loser')})}
+function outcome(b){const c=crOf(b),tots=b.slots.map((_,i)=>{let t=0;for(let r=0;r<b.rounds;r++)t+=BASE[b.res[r*b.n+i]||0]*c.x;return t}),mx=Math.max(...tots);
+  return{pot:tots.reduce((a,x)=>a+x,0),win:tots.map((t,i)=>t==mx?i:-1).filter(i=>i>=0)}}
+
+/* quick battle vs bots (works offline too) */
+$('cbBot').onclick=async()=>{if(cbBusy)return;const n=+$('cbN').value,rounds=+$('cbR').value,crate=+$('cbCrate').value,cost=cbCost();if(!take(cost))return;
+  watch(null);cbBusy=true;cbLock(true);$('cbRes').textContent='';SFX.bet();
+  const used=[],slots=[{name:'You'}];for(let i=1;i<n;i++){const nm=botName(used);used.push(nm);slots.push({name:nm,bot:true})}
+  const b={n,rounds,crate,slots,res:genRes(n,rounds)};$('bhead').textContent='Quick battle vs bots';drawArena(b);await animate(b);
+  const o=outcome(b),you=o.win.includes(0),pay=you?o.pot/o.win.length:0;settle('battle',cost,pay);
+  result('cbRes',you,you?(o.win.length>1?`Tie! Split pot +${fmt(pay)}`:`You take the pot +${fmt(pay)}`):`${b.slots[o.win[0]].name} takes ${fmt(o.pot)}`);
+  cbBusy=false;cbLock(false);cbLabel()};
+
+/* online battles */
+$('cbBtn').onclick=async()=>{if(cbBusy||!online())return;const n=+$('cbN').value,rounds=+$('cbR').value,crate=+$('cbCrate').value,cost=cbCost();if(!take(cost))return;
+  cbLock(true);$('cbRes').textContent='';
+  try{const ref=await F.addDoc(F.collection(F.db,'battles'),{n,rounds,crate,slots:[{uid:myId,name:me.name||'Player'},...Array(n-1).fill(null)],status:'open',creator:myId,createdAt:Date.now(),paid:{}});
+    SFX.bet();watch(ref.id);toast('Battle created, waiting for players')}
+  catch(e){refund(cost);toast('Could not create battle')}
+  cbLock(false);cbLabel()};
+function watch(id){curUnsub?.();curUnsub=null;curId=id;renderLobby();if(!id)return;
+  curUnsub=F.onSnapshot(F.doc(F.db,'battles',id),s=>{if(s.exists())showBattle({id,...s.data()})},()=>toast('Lost the battle feed'))}
+function showBattle(b){if(b.id!=curId||!Array.isArray(b.slots))return;const mine=b.slots.some(s=>s&&s.uid==myId),isC=b.creator==myId,c=crOf(b),h=$('bhead');
+  const title=`${c.n} · ${b.rounds} round${b.rounds>1?'s':''} · pot up to ${fmt(bCost(b)*b.n)}`;
+  if(b.status=='open'){if(cbBusy)return;const filled=b.slots.filter(Boolean).length;
+    h.innerHTML=`<span>${esc(title)} · ${filled}/${b.n} players</span><span style="display:flex;gap:6px">${isC?`<button id="bFill">Fill with bots &amp; start</button>${filled==1?'<button id="bCancel">Cancel</button>':''}`:''}</span>`;
+    drawArena(b,!mine);if(isC){$('bFill').onclick=()=>fillBots(b.id);$('bCancel')&&($('bCancel').onclick=()=>cancelB(b.id))}return}
+  if(b.status=='cancelled'){if(cbBusy)return;h.textContent='Battle cancelled';drawArena(b);return}
+  if(b.status=='running'&&Array.isArray(b.res)){if(played.has(b.id)||cbBusy)return;played.add(b.id);
+    const inst=Date.now()-(b.startedAt||0)>bDur(b)+2000;h.textContent=title;drawArena(b);cbBusy=true;cbLock(true);if(!inst)SFX.bet();
+    animate(b,inst).then(()=>{cbBusy=false;cbLock(false);cbLabel();const o=outcome(b);
+      h.textContent=`${o.win.map(i=>b.slots[i]?.name||'?').join(' & ')} ${o.win.length>1?'split':'takes'} ${fmt(o.pot)}`;if(mine)claim(b)})}}
+$('arena').onclick=e=>{const j=e.target.closest('.jn');if(j&&curId)joinB(curId,+j.dataset.slot)};
+async function joinB(id,slot){if(!online()||cbBusy)return;let cost=0;
+  try{await F.runTransaction(F.db,async tx=>{const ref=F.doc(F.db,'battles',id),b=(await tx.get(ref)).data();cost=bCost(b);
+      if(b.status!='open'||b.slots[slot]||b.slots.some(x=>x&&x.uid==myId))throw new Error('taken');
+      if(me.coins<cost)throw new Error('funds');
+      const slots=[...b.slots];slots[slot]={uid:myId,name:me.name||'Player'};const upd={slots};
+      if(slots.every(Boolean)){upd.status='running';upd.res=genRes(b.n,b.rounds);upd.startedAt=Date.now()}
+      tx.update(ref,upd)});
+    take(cost);SFX.bet()}
+  catch(e){toast(e.message=='funds'?'Not enough scrap':'That seat is already taken')}}
+async function fillBots(id){try{await F.runTransaction(F.db,async tx=>{const ref=F.doc(F.db,'battles',id),b=(await tx.get(ref)).data();
+    if(b.status!='open'||b.creator!=myId)throw 0;const used=b.slots.filter(Boolean).map(x=>x.name);
+    const slots=b.slots.map(sl=>{if(sl)return sl;const nm=botName(used);used.push(nm);return{name:nm,bot:true}});
+    tx.update(ref,{slots,status:'running',res:genRes(b.n,b.rounds),startedAt:Date.now()})})}catch(e){toast('Could not start the battle')}}
+async function cancelB(id){let cost=0;try{await F.runTransaction(F.db,async tx=>{const ref=F.doc(F.db,'battles',id),b=(await tx.get(ref)).data();
+    if(b.status!='open'||b.creator!=myId||b.slots.filter(Boolean).length>1)throw 0;cost=bCost(b);tx.update(ref,{status:'cancelled'})});
+    refund(cost);toast('Battle cancelled, scrap refunded')}catch(e){toast('Someone already joined, it can’t be cancelled')}}
+async function claim(b){if(claiming.has(b.id))return;const idx=b.slots.findIndex(s=>s&&s.uid==myId);if(idx<0)return;claiming.add(b.id);let ok=false;
+  try{await F.runTransaction(F.db,async tx=>{ok=false;const ref=F.doc(F.db,'battles',b.id),d=(await tx.get(ref)).data();if(d.paid?.[myId])return;tx.update(ref,{['paid.'+myId]:true});ok=true})}
+  catch(e){claiming.delete(b.id);return}
+  if(!ok)return;const o=outcome(b),pay=o.win.includes(idx)?o.pot/o.win.length:0;settle('battle',bCost(b),pay);
+  if(b.id==curId)result('cbRes',pay>0,pay>0?`You won the battle +${fmt(pay)}`:'You lost this battle');else if(pay>0)toast(`Battle won: +${fmt(pay)} scrap`)}
+function startLobby(){if(!online())return;cbLabel();
+  F.onSnapshot(F.query(F.collection(F.db,'battles'),F.orderBy('createdAt','desc'),F.limit(25)),s=>{
+    lobby=s.docs.map(d=>({id:d.id,...d.data()})).filter(b=>Array.isArray(b.slots));renderLobby();const now=Date.now();
+    for(const b of lobby)if(b.status=='running'&&Array.isArray(b.res)&&b.slots.some(x=>x&&x.uid==myId)&&!b.paid?.[myId]&&now-(b.startedAt||0)>bDur(b)+3000&&b.id!=curId)claim(b)},()=>{})}
+function renderLobby(){const L=$('lobby');if(!online()){L.innerHTML='<p class="tip" style="margin:0">Sign in to battle your friends online. Quick battles vs bots work anytime.</p>';return}
+  const now=Date.now(),rows=lobby.filter(b=>b.status=='open'||(b.status=='running'&&now-(b.startedAt||0)<6e5));
+  if(!rows.length){L.innerHTML='<p class="tip" style="margin:0">No open battles. Create one and tell your friends.</p>';return}
+  L.innerHTML=rows.map(b=>{const f=b.slots.filter(Boolean),fin=b.status=='running'&&now-b.startedAt>bDur(b),canJoin=b.status=='open'&&!b.slots.some(x=>x&&x.uid==myId);
+    return `<div class="lrow${b.id==curId?' sel':''}"><span><b>${esc(f[0]?.name||'?')}</b>’s battle<small class="mut" style="display:block">${esc(crOf(b).n)} · ${+b.rounds}R · ${f.length}/${+b.n} players · ${fmt(bCost(b))}</small></span><span class="mut" style="font-size:13px">${b.status=='open'?'Open':fin?'Finished':'Live'}</span><button data-w="${esc(b.id)}" ${canJoin?'class="ok"':''}>${canJoin?'Join':'Watch'}</button></div>`}).join('')}
+$('lobby').onclick=e=>{const w=e.target.closest('[data-w]');if(w&&!cbBusy)watch(w.dataset.w)};
+setInterval(()=>{if(online())renderLobby()},15000);
+drawArena({n:2,crate:0,rounds:1,slots:[{name:'You'},{name:'Opponent'}]});cbLabel();renderLobby();
 
 /* ---------- leaderboard + feed ---------- */
 let names={};
@@ -704,7 +783,7 @@ const FIREBASE_CONFIG={
   messagingSenderId:"157903325512",
   appId:"1:157903325512:web:dea4bb7f25fc73b766cb7d"
 };
-const V='https://www.gstatic.com/firebasejs/10.12.2/';let F={},unsub=null;
+const V='https://www.gstatic.com/firebasejs/10.12.2/';
 function goLocal(msg){if(me)return;local=true;try{me={...fresh(),...JSON.parse(localStorage.getItem('scrapyard_me')||'{}')}}catch(e){me=fresh()}
   $('mode').textContent=msg||'Offline: saved in this browser only.';render();renderFeed([{id:'me',...me}])}
 (async()=>{if(!FIREBASE_CONFIG.apiKey){goLocal('Offline: add your Firebase config to go online.');return}
@@ -720,6 +799,7 @@ function goLocal(msg){if(me)return;local=true;try{me={...fresh(),...JSON.parse(l
       render();unsub?.();
       unsub=fs.onSnapshot(fs.collection(F.db,'players'),s=>{players=s.docs.map(d=>({id:d.id,...d.data()}));
         for(const p of players)names[p.id]=String(p.name||'Player').slice(0,20);
+        if(!lobbyOn){lobbyOn=true;startLobby()}
         renderLB(players);renderFeed(players)},e=>toast('Lost connection to the yard'))})}
   catch(e){console.error(e);goLocal('Could not reach Firebase, playing offline.')}})();
 
