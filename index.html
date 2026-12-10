@@ -213,34 +213,58 @@ main{padding:18px max(1.5vw,12px) 40px}
 </section>
 
 <style>
-.wheel{display:grid;place-items:center;padding:20px}
-.wheel svg{width:min(340px,80vw);height:auto;overflow:visible}
-#uNeedle{transition:transform 3.4s cubic-bezier(.12,.75,.1,1);transform-origin:110px 110px}
-#uArc{transition:stroke-dasharray .3s;filter:drop-shadow(0 0 6px #b5d14f88)}
-.wheel.win #uRing{stroke:#b5d14f;filter:drop-shadow(0 0 16px #b5d14f)}.wheel.lose #uRing{stroke:#ef4b3c;filter:drop-shadow(0 0 16px #ef4b3c)}
-#uRing{transition:stroke .3s,filter .3s}
-.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{flex:1;padding:0 6px;font-size:14px}
+.seg{display:flex;background:#0008;border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px}
+.seg button{flex:1;min-height:38px;background:transparent;font-size:14px;padding:0 6px;box-shadow:none}
+.seg button[aria-pressed=true]{background:linear-gradient(#f26a3a,#c2401b);color:#fff;box-shadow:0 0 14px #e0582f55}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{flex:1;padding:0 6px;font-size:14px;min-height:38px}
+.ufig{min-height:0;display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px;transition:box-shadow .4s}
+.ufig.win{box-shadow:inset 0 0 70px #b5d14f55}.ufig.lose{box-shadow:inset 0 0 70px #ef4b3c44}
+.ucard{display:flex;align-items:center;gap:12px;width:100%;max-width:440px}
+.uval{flex:1;background:#0007;border:1px solid var(--line);border-radius:12px;padding:8px 12px;text-align:center;font-size:12px;color:var(--mut)}
+.uval b{display:block;font:800 28px "Barlow Condensed";color:var(--ink)}.uval.to b{color:var(--win)}
+.ucard svg{width:26px;height:26px;fill:var(--glow);flex:none}
+.ustage{position:relative;width:100%;height:340px;display:grid;place-items:center}
+#uWheel{width:min(330px,100%);height:100%;overflow:visible;touch-action:none;user-select:none;-webkit-user-select:none}#uWheel text{pointer-events:none}
+#uWave{position:absolute;inset:0;width:100%;height:100%}
+.uroll{font:800 24px "Barlow Condensed";min-height:30px;color:var(--mut)}
+.ufig.win .uroll{color:var(--win);animation:pop .4s cubic-bezier(.3,1.8,.5,1)}.ufig.lose .uroll{color:var(--lose)}
+#uZone{transition:stroke-width .3s}
+.ufig.win #uZone{stroke-width:15;filter:drop-shadow(0 0 12px #b5d14f)}
+.ufig.lose #uTip{fill:#ef4b3c}
+#uHandle{cursor:grab;filter:drop-shadow(0 0 6px #b5d14f)}
 </style>
 <section class="game" id="g-upgrader">
-  <div class="ghead"><h2>Upgrader</h2><p>Pick a multiplier, spin for it.</p></div>
+  <div class="ghead"><h2>Upgrader</h2><p>Pick a multiplier and a mode, then spin for it.</p></div>
   <div class="gbody">
   <div class="ctl">
+    <div class="seg" id="uMode"><button data-mode="classic">Classic</button><button data-mode="drag">Drag zone</button><button data-mode="wave">Wave</button></div>
     <label>Bet<span class="betrow" data-bet="upgrader"></span></label>
-    <label>Target: <b id="uMv" class="num" style="color:var(--ink)">2.00×</b><input id="uM" type="range" min="1.2" max="20" step="0.05" value="2" style="padding:0;accent-color:#e0582f"></label>
-    <div class="chips"><button data-m="1.5">1.5×</button><button data-m="2">2×</button><button data-m="5">5×</button><button data-m="10">10×</button></div>
+    <label>Target: <b id="uMv" class="num" style="color:var(--ink)">2.00×</b><input id="uM" type="range" min="1.1" max="50" step="0.05" value="2" style="padding:0;accent-color:#e0582f"></label>
+    <div class="chips"><button data-m="1.5">1.5×</button><button data-m="2">2×</button><button data-m="5">5×</button><button data-m="10">10×</button><button data-m="25">25×</button></div>
+    <div class="seg" id="uSide"><button data-side="under">Roll under</button><button data-side="over">Roll over</button></div>
     <button class="go" id="uBtn">Upgrade</button>
     <div class="res" id="uRes"></div>
+    <p class="tip" id="uHint"></p>
   </div>
-  <div class="fig wheel" id="uFig"><svg viewBox="0 0 220 220">
-    <circle id="uRing" cx="110" cy="110" r="104" fill="none" stroke="#342d25" stroke-width="2"/>
-    <g id="uTicks"></g>
-    <circle cx="110" cy="110" r="88" fill="none" stroke="#2a241d" stroke-width="20"/>
-    <circle id="uArc" cx="110" cy="110" r="88" fill="none" stroke="#b5d14f" stroke-width="20" transform="rotate(-90 110 110)"/>
-    <circle cx="110" cy="110" r="66" fill="#120f0c" stroke="#342d25"/>
-    <text id="uPct" x="110" y="110" text-anchor="middle" fill="#f1e8d8" font-family="Barlow Condensed" font-weight="800" font-size="36">49.5%</text>
-    <text id="uWin" x="110" y="132" text-anchor="middle" fill="#9d917e" font-family="Barlow" font-size="12">win 0</text>
-    <g id="uNeedle"><path d="M110 2 L120 28 L100 28 Z" fill="#ff8a4c" stroke="#0f0d0b" stroke-width="2" style="filter:drop-shadow(0 0 6px #ff8a4c)"/></g>
-  </svg></div>
+  <div class="fig ufig" id="uFig">
+    <div class="ucard"><div class="uval">Your bet<b id="uFrom" class="num">0</b></div><svg viewBox="0 0 24 24"><path d="M4 11h12l-4-4 1.4-1.4L20 12l-6.6 6.4L12 17l4-4H4z"/></svg><div class="uval to">Upgrade to<b id="uTo" class="num">0</b></div></div>
+    <div class="ustage" id="uStage">
+      <svg id="uWheel" viewBox="0 0 240 240">
+        <defs><radialGradient id="uDisc"><stop offset="0" stop-color="#211b15"/><stop offset="1" stop-color="#0d0b08"/></radialGradient></defs>
+        <g id="uTicks"></g>
+        <circle cx="120" cy="120" r="96" fill="none" stroke="#2a241d" stroke-width="9"/>
+        <path id="uZoneG" fill="none" stroke="#b5d14f" stroke-width="20" opacity=".15"/>
+        <path id="uZone" fill="none" stroke="#b5d14f" stroke-width="9"/>
+        <circle cx="120" cy="120" r="84" fill="url(#uDisc)" stroke="#342d25"/>
+        <text id="uPct" x="120" y="124" text-anchor="middle" fill="#f1e8d8" font-family="Barlow Condensed" font-weight="800" font-size="38">49.50%</text>
+        <text x="120" y="144" text-anchor="middle" fill="#9d917e" font-family="Barlow" font-size="12">chance</text>
+        <g id="uNeedle"><path id="uTip" d="M120 28 L128.5 8 L111.5 8 Z" fill="#ff8a4c" stroke="#0f0d0b" stroke-width="1.5" style="filter:drop-shadow(0 0 5px #ff8a4c)"/></g>
+        <circle id="uHandle" r="9" fill="#f1e8d8" stroke="#b5d14f" stroke-width="3"/>
+      </svg>
+      <canvas id="uWave"></canvas>
+    </div>
+    <div class="uroll num" id="uRoll"></div>
+  </div>
   </div>
 </section>
 
@@ -329,6 +353,8 @@ main{padding:18px max(1.5vw,12px) 40px}
 .feed tr.new{animation:slide .45s ease}
 @keyframes slide{from{opacity:0;transform:translateX(20px);background:#e0582f33}}
 .feed .w{color:var(--win)}.feed .l{color:var(--mut)}
+.rb{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;background:#ffffff07;border-radius:10px;padding:8px 8px 8px 12px;font-size:13px;color:var(--mut)}
+.rb b{display:block;color:var(--ink);font:800 22px "Barlow Condensed"}.rb small{font-size:11px}.rb button{min-height:40px;font-size:18px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:#0b0907;border:1px solid var(--line);padding:10px 18px;border-radius:10px;opacity:0;transition:.25s;pointer-events:none;z-index:30}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 </style>
@@ -336,7 +362,8 @@ main{padding:18px max(1.5vw,12px) 40px}
   <div class="panel"><h2>Leaderboard</h2><ol class="lb" id="lb"><li class="mut" style="display:block">Loading players…</li></ol><p class="tip" id="mode" style="margin-top:8px"></p></div>
   <div class="panel"><h2>Your stats</h2><div class="stats">
     <div>Wagered<b id="sW" class="num">0</b></div><div>Profit<b id="sP" class="num">0</b></div>
-    <div>Biggest win<b id="sB" class="num">0</b></div><div>Best multi<b id="sM" class="num">0×</b></div></div></div>
+    <div>Biggest win<b id="sB" class="num">0</b></div><div>Best multi<b id="sM" class="num">0×</b></div></div>
+    <div class="rb"><span>Rakeback <small>(0.5% of every bet)</small><b id="rbV" class="num">0</b></span><button class="ok" id="rbBtn" disabled>Claim</button></div></div>
   <div class="panel"><h2><span class="live"></span>Live bets</h2><table class="feed"><tbody id="feed"><tr><td class="mut">No bets yet.</td></tr></tbody></table></div>
 </aside>
 </div>
@@ -408,11 +435,12 @@ function route(){const k=location.hash.slice(1);const g=GN[k]?k:'crash';
   document.querySelectorAll('.game').forEach(s=>s.classList.toggle('on',s.id=='g-'+g));
   document.querySelectorAll('.side a').forEach(a=>a.toggleAttribute('aria-current',a.dataset.k==g));
   const st=$('stage');st.style.animation='none';void st.offsetWidth;st.style.animation='';
-  requestAnimationFrame(()=>{drawCrash();drawPlinko()})}
+  requestAnimationFrame(()=>{drawCrash();drawPlinko();waveDraw()})}
 addEventListener('hashchange',route);
 
 /* ---------- wallet ---------- */
-const fresh=()=>({lastFree:0,coins:1000,wagered:0,profit:0,best:0,bestM:0,lastDaily:0,lastBail:0,feed:[]});
+const RB=0.005;
+const fresh=()=>({rake:0,freeT:{},lastFree:0,coins:1000,wagered:0,profit:0,best:0,bestM:0,lastDaily:0,lastBail:0,feed:[]});
 let saving=false,dirty=false,shown=null;
 function save(){render();
   if(local){try{localStorage.setItem('scrapyard_me',JSON.stringify(me))}catch(e){}return}
@@ -421,7 +449,7 @@ async function flush(){saving=true;while(dirty){dirty=false;try{await F.setDoc(m
 function take(a){a=Math.floor(a);if(!me){toast('Still connecting…');return false}
   if(!(a>=1)){toast('Bet at least 1 scrap');return false}
   if(a>me.coins){toast('Not enough scrap');shake($('amt'));return false}
-  me.coins-=a;me.wagered+=a;me.profit-=a;save();return true}
+  me.coins-=a;me.wagered+=a;me.profit-=a;me.rake=(me.rake||0)+a*RB;save();return true}
 function settle(game,bet,payout){payout=Math.floor(payout);me.coins+=payout;me.profit+=payout;
   const m=bet?payout/bet:0;if(payout-bet>me.best)me.best=payout-bet;if(m>me.bestM)me.bestM=Math.round(m*100)/100;
   me.feed=[{g:game,b:bet,p:payout,t:Date.now()},...(me.feed||[])].slice(0,6);save();
@@ -436,9 +464,10 @@ function render(){const ok=!!me,now=Date.now();if(ok)showBal();
   $('daily').textContent=dw?`Daily in ${Math.ceil((864e5-(now-me.lastDaily))/36e5)}h`:'Daily +1,000';
   $('bail').disabled=!ok||me.coins>=50||now-me.lastBail<36e5;
   if(ok){$('sW').textContent=fmt(me.wagered);$('sP').textContent=(me.profit>=0?'+':'−')+fmt(Math.abs(me.profit));
-    $('sP').style.color=me.profit>=0?'var(--win)':'var(--lose)';$('sB').textContent=fmt(me.best);$('sM').textContent=me.bestM+'×'}
+    $('sP').style.color=me.profit>=0?'var(--win)':'var(--lose)';$('sB').textContent=fmt(me.best);$('sM').textContent=me.bestM+'×';$('rbV').textContent=(me.rake||0).toFixed(2);$('rbBtn').disabled=(me.rake||0)<1}
   if(local)renderLB([{id:'me',...me}])}
 $('daily').onclick=e=>{me.lastDaily=Date.now();me.coins+=1000;save();celebrate(1000,1);toast('+1,000 scrap')};
+$('rbBtn').onclick=()=>{const v=Math.floor(me.rake||0);if(v<1)return;me.rake-=v;me.coins+=v;save();SFX.win(1);celebrate(v,1);toast(`Claimed ${fmt(v)} rakeback`)};
 $('bail').onclick=()=>{me.lastBail=Date.now();me.coins+=250;save();toast('+250 scrap')};
 setInterval(render,60000);
 let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2200)}
@@ -603,43 +632,103 @@ function finish(o){const pay={bj:bj.bet*2.5,win:bj.bet*2,push:bj.bet,lose:0,bust
 $('bDeal').onclick=deal;$('bHit').onclick=hit;$('bStand').onclick=stand;$('bDbl').onclick=dbl;
 
 /* ---------- upgrader ---------- */
-const C=2*Math.PI*88;let uRot=0,uBusy=false;
-$('uTicks').innerHTML=Array.from({length:60},(_,i)=>`<line x1="110" y1="${i%5?14:10}" x2="110" y2="18" stroke="#4a4034" stroke-width="${i%5?1:2}" transform="rotate(${i*6} 110 110)"/>`).join('');
-function uDraw(){const m=+$('uM').value,ch=.99/m;$('uMv').textContent=m.toFixed(2)+'×';
-  $('uArc').setAttribute('stroke-dasharray',`${ch*C} ${C}`);$('uPct').textContent=(ch*100).toFixed(1)+'%';$('uWin').textContent='win '+fmt(bets.upgrader()*m)}
-$('uM').oninput=uDraw;document.querySelector('[data-bet=upgrader] input').addEventListener('input',uDraw);
-document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{$('uM').value=b.dataset.m;uDraw()});
-$('uBtn').onclick=()=>{if(uBusy)return;const b=bets.upgrader(),m=+$('uM').value;if(!take(b))return;uBusy=true;$('uBtn').disabled=true;$('uFig').className='fig wheel';
-  const roll=Math.random(),win=roll<.99/m;uRot=uRot-(uRot%360)+1800+roll*360;$('uNeedle').style.transform=`rotate(${uRot}deg)`;SFX.bet();spinTicks(3400,60);$('uRes').textContent='';
-  setTimeout(()=>{uBusy=false;$('uBtn').disabled=false;$('uFig').className='fig wheel '+(win?'win':'lose');
-    if(win){settle('upgrader',b,b*m);result('uRes',1,`Upgraded! +${fmt(b*m)}`)}else{settle('upgrader',b,0);shake($('uFig'));result('uRes',0,`Missed. Lost ${fmt(b)}`)}},RM?50:3500)};
-uDraw();
+let uMode='classic',uSide='under',uStart=0,uBusy=false,uAng=0,uDragging=false,wv={x:null,trail:[]},lastTk=0;
+try{uMode=localStorage.getItem('scrapyard_umode')||'classic';uSide=localStorage.getItem('scrapyard_uside')||'under'}catch(e){}
+const uCh=()=>.99/(+$('uM').value);
+function uZone(){const ch=uCh();if(uMode=='drag')return[uStart,ch];return[uSide=='under'?0:1-ch,ch]}
+const inZone=(v,a0,ch)=>((v-a0+1)%1)<ch;
+const upt=(a,r)=>[120+r*Math.sin(a*2*Math.PI),120-r*Math.cos(a*2*Math.PI)];
+function arc(a0,len,r){if(len>=.999)return`M120 ${120-r}a${r} ${r} 0 1 1 0 ${2*r}a${r} ${r} 0 1 1 0 ${-2*r}`;
+  const[x0,y0]=upt(a0,r),[x1,y1]=upt(a0+len,r);return`M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${len>.5?1:0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`}
+$('uTicks').innerHTML=Array.from({length:100},(_,i)=>{const[x0,y0]=upt(i/100,i%10?108:105),[x1,y1]=upt(i/100,114);
+  return`<line x1="${x0.toFixed(2)}" y1="${y0.toFixed(2)}" x2="${x1.toFixed(2)}" y2="${y1.toFixed(2)}" stroke="${i%10?'#3a3229':'#7a6b58'}" stroke-width="${i%10?1:2}"/>`}).join('');
+const setNeedle=a=>$('uNeedle').setAttribute('transform',`rotate(${((a%1)*360).toFixed(3)} 120 120)`);
+function tickT(){const n=performance.now();if(n-lastTk>28){lastTk=n;SFX.tick()}}
+function uDraw(){const m=+$('uM').value,[a0,ch]=uZone();$('uMv').textContent=m.toFixed(2)+'×';
+  $('uZone').setAttribute('d',arc(a0,ch,96));$('uZoneG').setAttribute('d',arc(a0,ch,96));
+  const[hx,hy]=upt(a0+ch/2,96);$('uHandle').setAttribute('cx',hx.toFixed(2));$('uHandle').setAttribute('cy',hy.toFixed(2));$('uHandle').style.display=uMode=='drag'?'':'none';
+  $('uPct').textContent=(ch*100).toFixed(2)+'%';const b=bets.upgrader();$('uFrom').textContent=fmt(b);$('uTo').textContent=fmt(b*m);
+  const lo=a0*100,hi=(a0+ch)*100;
+  $('uHint').textContent=uMode=='drag'?`Win zone ${lo.toFixed(2)} to ${(hi>100?hi-100:hi).toFixed(2)}. Drag the green zone anywhere on the wheel.`:uSide=='under'?`Win if the roll is under ${hi.toFixed(2)}`:`Win if the roll is over ${lo.toFixed(2)}`;
+  $('uSide').style.display=uMode=='drag'?'none':'';$('uWheel').style.display=uMode=='wave'?'none':'';$('uWave').style.display=uMode=='wave'?'':'none';
+  document.querySelectorAll('#uMode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode==uMode));
+  document.querySelectorAll('#uSide button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.side==uSide));
+  if(uMode=='wave')waveDraw()}
+function angOf(e){const r=$('uWheel').getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;return(Math.atan2(x,-y)/(2*Math.PI)+1)%1}
+$('uWheel').addEventListener('pointerdown',e=>{if(uMode!='drag'||uBusy)return;uDragging=true;$('uWheel').setPointerCapture(e.pointerId);uStart=(angOf(e)-uCh()/2+1)%1;$('uFig').classList.remove('win','lose');uDraw()});
+$('uWheel').addEventListener('pointermove',e=>{if(!uDragging)return;const ns=(angOf(e)-uCh()/2+1)%1;if(Math.floor(ns*50)!=Math.floor(uStart*50))tickT();uStart=ns;uDraw()});
+['pointerup','pointercancel'].forEach(t=>$('uWheel').addEventListener(t,()=>uDragging=false));
+function spinWheel(roll,dur){return new Promise(res=>{const from=uAng,cur=((from%1)+1)%1,to=from+5+((roll-cur+1)%1),t0=performance.now();let last=Math.floor(from*100);
+  if(RM){uAng=to;setNeedle(to);return res()}
+  const f=now=>{const k=Math.min((now-t0)/dur,1),e=1-Math.pow(1-k,4.5),a=from+(to-from)*e;setNeedle(a);
+    const tk=Math.floor(a*100);if(tk!=last){last=tk;tickT()}if(k<1)requestAnimationFrame(f);else{uAng=to;res()}};requestAnimationFrame(f)})}
+function waveDraw(){const c=$('uWave');if(!c.offsetParent)return;const[x,W,H]=fit(c);x.clearRect(0,0,W,H);
+  const L=28,R=W-28,ty=Math.min(90,H*.28),X=v=>L+(R-L)*v,[a0,ch]=uZone();
+  x.fillStyle='#2a241d';x.beginPath();x.roundRect(L,ty-7,R-L,14,7);x.fill();
+  x.fillStyle='#b5d14f';x.shadowColor='#b5d14f';x.shadowBlur=16;x.beginPath();x.roundRect(X(a0),ty-7,Math.max(4,X(a0+ch)-X(a0)),14,7);x.fill();x.shadowBlur=0;
+  x.fillStyle='#6d6150';x.font='12px Barlow';x.textAlign='center';for(let i=0;i<=10;i++)x.fillText(i*10,X(i/10),ty+28);
+  const tr=wv.trail;if(tr.length>1){const g=x.createLinearGradient(0,ty,0,H);g.addColorStop(0,'#ff8a4ccc');g.addColorStop(1,'#ff8a4c00');
+    x.strokeStyle=g;x.lineWidth=3;x.lineJoin='round';x.beginPath();for(let i=tr.length-1,j=0;i>=0;i--,j++){const px=X(tr[i]),py=ty+14+j*((H-ty-20)/70);j?x.lineTo(px,py):x.moveTo(px,py)}x.stroke()}
+  if(wv.x!=null){const px=X(wv.x),hit=inZone(wv.x,a0,ch);x.strokeStyle=hit?'#d6f06a':'#ff8a4c';x.lineWidth=3;x.shadowColor=x.strokeStyle;x.shadowBlur=14;
+    x.beginPath();x.moveTo(px,ty-22);x.lineTo(px,ty+12);x.stroke();x.fillStyle=x.strokeStyle;x.beginPath();x.moveTo(px,ty-12);x.lineTo(px-8,ty-28);x.lineTo(px+8,ty-28);x.closePath();x.fill();x.shadowBlur=0;
+    x.font='800 18px "Barlow Condensed"';x.fillText((wv.x*100).toFixed(2),Math.min(R-20,Math.max(L+20,px)),ty-34)}
+  x.textAlign='left'}
+function spinWave(roll,dur){return new Promise(res=>{const t0=performance.now(),[a0,ch]=uZone();wv.trail=[];let lastIn=null,lastG=-1;
+  const f=now=>{const k=Math.min((now-t0)/dur,1);let v=roll+.6*Math.pow(1-k,2.2)*Math.sin(k*Math.PI*11);
+    while(v<0||v>1)v=v<0?-v:2-v;wv.x=v;wv.trail.push(v);if(wv.trail.length>70)wv.trail.shift();
+    const iz=inZone(v,a0,ch),g=Math.floor(v*20);if(iz!==lastIn&&lastIn!==null)tone(iz?1200:500,.05,'triangle',.06);else if(g!=lastG)tickT();lastIn=iz;lastG=g;
+    waveDraw();if(k<1)requestAnimationFrame(f);else res()};
+  if(RM){wv.x=roll;waveDraw();return res()}requestAnimationFrame(f)})}
+$('uM').oninput=()=>{$('uFig').classList.remove('win','lose');uDraw()};document.querySelector('[data-bet=upgrader] input').addEventListener('input',uDraw);
+document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{$('uM').value=b.dataset.m;$('uFig').classList.remove('win','lose');uDraw()});
+$('uMode').onclick=e=>{const b=e.target.closest('[data-mode]');if(!b||uBusy)return;uMode=b.dataset.mode;try{localStorage.setItem('scrapyard_umode',uMode)}catch(e){}$('uRoll').textContent='';$('uFig').classList.remove('win','lose');uDraw()};
+$('uSide').onclick=e=>{const b=e.target.closest('[data-side]');if(!b||uBusy)return;uSide=b.dataset.side;try{localStorage.setItem('scrapyard_uside',uSide)}catch(e){}$('uFig').classList.remove('win','lose');uDraw()};
+const uLock=on=>{$('uBtn').disabled=on;$('uM').disabled=on;document.querySelectorAll('#uMode button,#uSide button,[data-m]').forEach(b=>b.disabled=on)};
+$('uBtn').onclick=async()=>{if(uBusy)return;const b=bets.upgrader(),m=+$('uM').value;if(!take(b))return;uBusy=true;uLock(true);
+  const[a0,ch]=uZone(),roll=Math.random(),win=inZone(roll,a0,ch);$('uFig').classList.remove('win','lose');$('uRes').textContent='';$('uRoll').textContent='Rolling…';SFX.bet();
+  if(uMode=='wave')await spinWave(roll,4300);else await spinWheel(roll,4300);
+  $('uRoll').textContent='Rolled '+(roll*100).toFixed(2);$('uFig').classList.add(win?'win':'lose');
+  if(win){settle('upgrader',b,b*m);result('uRes',1,`Upgraded! +${fmt(b*m)}`)}else{settle('upgrader',b,0);shake($('uFig'));result('uRes',0,`Missed. Lost ${fmt(b)}`)}
+  uBusy=false;uLock(false)};
+setNeedle(0);uDraw();
 
 /* ---------- crates ---------- */
 const RAR=['#8b8b8b','#4b7bd8','#8b4bd8','#d84bb5','#ef4b3c','#f2c14e'],P=[.5,.25,.13,.08,.035,.005],BASE=[10,40,90,300,700,3500];
 const CR=[{n:'Scrap Crate',x:1,price:100,items:['Rusty Nail','Cloth Scrap','Bone Knife','Hunting Bow','Revolver','Golden Rock']},
  {n:'Military Crate',x:5,price:500,items:['Pipe Shotgun','Semi Rifle','Python','Thompson','Assault Rifle','Rocket Launcher']},
  {n:'Elite Crate',x:20,price:2000,items:['Metal Facemask','Road Sign Kilt','M249','L96','C4 Bundle','Golden AK']}];
-const FREE={n:'Free Crate',free:true,price:0,items:['Scrap','Scrap Pile','Scrap Bag','Scrap Box','Scrap Stash','Scrap Jackpot'],vals:[5,10,20,35,60,100],p:[.4,.25,.17,.1,.06,.02]};
-const KC=[FREE,...CR],FREE_MS=120000;let kSel=1,kBusy=false;
+const FP=[.4,.25,.17,.1,.06,.02];
+const FREES=[
+ {id:'free',n:'Free Crate',req:0,cd:12e4,items:['Scrap','Scrap Pile','Scrap Bag','Scrap Box','Scrap Stash','Scrap Jackpot'],vals:[5,10,20,35,60,100]},
+ {id:'bronze',n:'Bronze Crate',req:5e3,cd:18e5,items:['Metal Frags','Gears','Pipes','Rifle Body','SMG Body','Bronze Cache'],vals:[20,40,75,150,300,500]},
+ {id:'silver',n:'Silver Crate',req:25e3,cd:36e5,items:['Tech Trash','Rope','Sewing Kit','Targeting Computer','CCTV Camera','Silver Cache'],vals:[50,100,200,400,1000,2000]},
+ {id:'gold',n:'Gold Crate',req:1e5,cd:108e5,items:['Hazmat Suit','Satchel','Rocket','Explosives','Timed Explosive','Gold Cache'],vals:[200,400,800,1500,4000,10000]}
+].map(f=>({...f,free:true,price:0,p:FP}));
+const KC=[...FREES,...CR];let kSel=FREES.length,kBusy=false;
 const ival=(c,i)=>c.vals?c.vals[i]:BASE[i]*c.x;
 const itHTML=(c,i,extra='')=>`<div class="it" style="--c:${RAR[i]}"><i></i><b>${c.items[i]}</b><span class="mut num">${fmt(ival(c,i))}${extra}</span></div>`;
 function pick(pp=P){let r=Math.random(),a=0;for(let i=0;i<pp.length;i++){a+=pp[i];if(r<a)return i}return 0}
-const freeLeft=()=>me?Math.max(0,FREE_MS-(Date.now()-(me.lastFree||0))):FREE_MS;
-const mmss=ms=>{const t=Math.ceil(ms/1000);return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
+const fLast=f=>(me?.freeT||{})[f.id]??(f.id=='free'?me?.lastFree:0)??0;
+const fLocked=f=>!me||(me.wagered||0)<f.req;
+const fLeft=f=>me?Math.max(0,f.cd-(Date.now()-(fLast(f)||0))):f.cd;
+const tfmt=ms=>{const t=Math.ceil(ms/1000),h=Math.floor(t/3600),m=Math.floor(t%3600/60),sec=t%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(sec).padStart(2,'0')};
+const fLabel=f=>fLocked(f)?'Locked':fLeft(f)>0?tfmt(fLeft(f)):'FREE';
 function kBtnUI(){const c=KC[kSel];if(kBusy)return;
-  if(c.free){const l=freeLeft();$('kBtn').disabled=!me||l>0;$('kBtn').textContent=l>0?`Free in ${mmss(l)}`:'Open free crate'}
+  if(c.free){const lk=fLocked(c),l=fLeft(c);$('kBtn').disabled=!me||lk||l>0;
+    $('kBtn').textContent=lk?`Wager ${fmt(c.req-(me?.wagered||0))} more to unlock`:l>0?`Ready in ${tfmt(l)}`:`Open ${c.n}`}
   else{$('kBtn').disabled=false;$('kBtn').textContent=`Open · ${fmt(c.price)}`}}
-function freeUI(){const l=freeLeft();$('freeBtn').disabled=!me||l>0;$('freeBtn').textContent=me&&l>0?`Free in ${mmss(l)}`:'Free case';
-  $('freeBtn').classList.toggle('ready',!!me&&l==0);kBtnUI()}
+function freeUI(){const un=FREES.filter(f=>!fLocked(f)),ready=un.filter(f=>fLeft(f)==0);
+  $('freeBtn').disabled=!me;$('freeBtn').textContent=!me?'Free cases':ready.length?`Free cases (${ready.length})`:`Free in ${tfmt(Math.min(...un.map(fLeft)))}`;
+  $('freeBtn').classList.toggle('ready',ready.length>0);
+  document.querySelectorAll('#kList [data-fl]').forEach(sp=>{const f=FREES[+sp.dataset.fl];sp.textContent=fLabel(f);sp.style.color=fLabel(f)=='FREE'?'var(--win)':'var(--mut)'});kBtnUI()}
 setInterval(freeUI,1000);
-$('freeBtn').onclick=()=>{location.hash='cases';if(!kBusy){kSel=0;$('kStrip').innerHTML='';$('kStrip').style.transform='';kDraw()}};
-function kDraw(){$('kList').innerHTML=KC.map((c,i)=>`<button data-c="${i}" aria-pressed="${i==kSel}"><span>${c.n}</span><span class="num" style="color:${c.free?'var(--win)':'var(--glow)'}">${c.free?'FREE':fmt(c.price)}</span></button>`).join('');
+$('freeBtn').onclick=()=>{location.hash='cases';if(kBusy)return;const r=FREES.findIndex(f=>!fLocked(f)&&fLeft(f)==0);kSel=r<0?0:r;$('kStrip').innerHTML='';$('kStrip').style.transform='';kDraw()};
+function kDraw(){$('kList').innerHTML=KC.map((c,i)=>`<button data-c="${i}" aria-pressed="${i==kSel}"><span>${c.n}${c.free&&c.req?`<small class="mut" style="display:block;font-size:11px;font-weight:400">Unlocks at ${fmt(c.req)} wagered</small>`:''}</span><span class="num" ${c.free?`data-fl="${i}"`:'style="color:var(--glow)"'}>${c.free?fLabel(c):fmt(c.price)}</span></button>`).join('');
   const c=KC[kSel],pp=c.p||P;$('kDrops').innerHTML=c.items.map((_,i)=>itHTML(c,i,` · ${(pp[i]*100).toFixed(1)}%`)).join('');
-  kBtnUI();if(!$('kStrip').children.length)$('kStrip').innerHTML=Array.from({length:14},()=>itHTML(c,pick(pp))).join('')}
+  freeUI();if(!$('kStrip').children.length)$('kStrip').innerHTML=Array.from({length:14},()=>itHTML(c,pick(pp))).join('')}
 $('kList').onclick=e=>{const b=e.target.closest('[data-c]');if(!b||kBusy)return;kSel=+b.dataset.c;$('kStrip').innerHTML='';$('kStrip').style.transform='';kDraw()};
 $('kBtn').onclick=()=>{if(kBusy)return;const c=KC[kSel],pp=c.p||P;
-  if(c.free){if(!me||freeLeft()>0)return;me.lastFree=Date.now();save()}else if(!take(c.price))return;
+  if(c.free){if(fLocked(c)||fLeft(c)>0)return;me.freeT={...(me.freeT||{}),[c.id]:Date.now()};if(c.id=='free')me.lastFree=Date.now();save()}else if(!take(c.price))return;
   kBusy=true;$('kBtn').disabled=true;$('kRes').textContent='';
   const win=pick(pp),items=Array.from({length:52},(_,i)=>i==44?win:(Math.random()<.12?4+Math.floor(Math.random()*2):pick(pp))),s=$('kStrip');
   s.innerHTML=items.map(i=>itHTML(c,i)).join('');s.style.transition='none';s.style.transform='translateX(0)';void s.offsetWidth;
@@ -665,7 +754,7 @@ function cbLabel(){const c=fmt(cbCost());$('cbBtn').textContent=`Create battle �
 const genRes=(n,R)=>Array.from({length:n*R},()=>pick());
 const botName=used=>{const f=BOTS.filter(x=>!used.includes(x));return f[Math.floor(Math.random()*f.length)]||'Bot'};
 const cbLock=on=>['cbBtn','cbBot','cbCrate','cbR','cbN'].forEach(id=>$(id).disabled=on);
-function refund(cost){me.coins+=cost;me.wagered-=cost;me.profit+=cost;save()}
+function refund(cost){me.coins+=cost;me.wagered-=cost;me.profit+=cost;me.rake=Math.max(0,(me.rake||0)-cost*RB);save()}
 
 function drawArena(b,join){const a=$('arena');a.style.setProperty('--n',b.n);
   a.innerHTML=b.slots.map((sl,i)=>`<div class="col"><h3><span>${sl?esc(sl.name):'Waiting…'}</span><span class="num">0</span></h3><div class="vreel"><div class="vstrip"></div>${!sl&&join?`<button class="go jn" data-slot="${i}">Join · ${fmt(bCost(b))}</button>`:''}</div><div class="wl"></div></div>`).join('');
@@ -804,7 +893,7 @@ function goLocal(msg){if(me)return;local=true;try{me={...fresh(),...JSON.parse(l
   catch(e){console.error(e);goLocal('Could not reach Firebase, playing offline.')}})();
 
 route();render();
-new ResizeObserver(()=>{drawCrash();if(!pAnim)drawPlinko()}).observe($('stage'));
+new ResizeObserver(()=>{drawCrash();if(!pAnim)drawPlinko();if(!uBusy)waveDraw()}).observe($('stage'));
 }
 </script>
 </body>
