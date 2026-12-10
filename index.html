@@ -52,6 +52,7 @@ input,select{background:#0c0a08;border:1px solid var(--line);border-radius:8px;m
 .logo{display:flex;align-items:center;gap:10px;font-size:30px;letter-spacing:.02em}.logo svg{width:34px;height:34px;fill:var(--rust);animation:spin 12s linear infinite;filter:drop-shadow(0 0 8px #e0582f88)}
 .logo h1 span{color:var(--glow)}
 @keyframes spin{to{transform:rotate(360deg)}}
+#freeBtn.ready{animation:glowP 1.4s ease-in-out infinite}@keyframes glowP{50%{box-shadow:inset 0 1px #e6f5a6,0 3px 0 #3c4714,0 0 34px #b5d14faa}}
 .bal{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .amt{font:800 26px "Barlow Condensed";background:#080706;border:1px solid var(--line);border-radius:10px;padding:0 16px;min-height:46px;display:flex;align-items:center;gap:8px;transition:box-shadow .3s,border-color .3s}
 .amt.up{border-color:var(--win);box-shadow:0 0 22px #b5d14f66}.amt.dn{border-color:var(--lose);box-shadow:0 0 18px #ef4b3c44}
@@ -74,6 +75,7 @@ main{padding:18px max(1.5vw,12px) 40px}
   <div class="logo"><svg><use href="#g"/></svg><h1>SCRAP<span>YARD</span></h1></div>
   <div class="bal">
     <div class="amt" id="amt"><svg class="coin"><use href="#g"/></svg><span id="bal" class="num">…</span></div>
+    <button id="freeBtn" class="ok" disabled>Free case</button>
     <button id="daily" class="ok" disabled>Daily +1,000</button>
     <button id="bail" disabled title="Available under 50 scrap, once an hour">Bailout +250</button>
     <button id="snd" title="Toggle sound">Sound on</button><button id="rename" hidden>Name</button><button id="logout" hidden>Sign out</button>
@@ -403,7 +405,7 @@ function route(){const k=location.hash.slice(1);const g=GN[k]?k:'crash';
 addEventListener('hashchange',route);
 
 /* ---------- wallet ---------- */
-const fresh=()=>({coins:1000,wagered:0,profit:0,best:0,bestM:0,lastDaily:0,lastBail:0,feed:[]});
+const fresh=()=>({lastFree:0,coins:1000,wagered:0,profit:0,best:0,bestM:0,lastDaily:0,lastBail:0,feed:[]});
 let saving=false,dirty=false,shown=null;
 function save(){render();
   if(local){try{localStorage.setItem('scrapyard_me',JSON.stringify(me))}catch(e){}return}
@@ -611,23 +613,35 @@ const RAR=['#8b8b8b','#4b7bd8','#8b4bd8','#d84bb5','#ef4b3c','#f2c14e'],P=[.5,.2
 const CR=[{n:'Scrap Crate',x:1,price:100,items:['Rusty Nail','Cloth Scrap','Bone Knife','Hunting Bow','Revolver','Golden Rock']},
  {n:'Military Crate',x:5,price:500,items:['Pipe Shotgun','Semi Rifle','Python','Thompson','Assault Rifle','Rocket Launcher']},
  {n:'Elite Crate',x:20,price:2000,items:['Metal Facemask','Road Sign Kilt','M249','L96','C4 Bundle','Golden AK']}];
-let kSel=0,kBusy=false;
-const itHTML=(c,i,extra='')=>`<div class="it" style="--c:${RAR[i]}"><i></i><b>${c.items[i]}</b><span class="mut num">${fmt(BASE[i]*c.x)}${extra}</span></div>`;
-function pick(){let r=Math.random(),a=0;for(let i=0;i<P.length;i++){a+=P[i];if(r<a)return i}return 0}
-function kDraw(){$('kList').innerHTML=CR.map((c,i)=>`<button data-c="${i}" aria-pressed="${i==kSel}"><span>${c.n}</span><span class="num" style="color:var(--glow)">${fmt(c.price)}</span></button>`).join('');
-  const c=CR[kSel];$('kDrops').innerHTML=c.items.map((_,i)=>itHTML(c,i,` · ${(P[i]*100).toFixed(1)}%`)).join('');
-  $('kBtn').textContent=`Open · ${fmt(c.price)}`;
-  if(!$('kStrip').children.length)$('kStrip').innerHTML=Array.from({length:14},()=>itHTML(c,pick())).join('')}
+const FREE={n:'Free Crate',free:true,price:0,items:['Scrap','Scrap Pile','Scrap Bag','Scrap Box','Scrap Stash','Scrap Jackpot'],vals:[5,10,20,35,60,100],p:[.4,.25,.17,.1,.06,.02]};
+const KC=[FREE,...CR],FREE_MS=120000;let kSel=1,kBusy=false;
+const ival=(c,i)=>c.vals?c.vals[i]:BASE[i]*c.x;
+const itHTML=(c,i,extra='')=>`<div class="it" style="--c:${RAR[i]}"><i></i><b>${c.items[i]}</b><span class="mut num">${fmt(ival(c,i))}${extra}</span></div>`;
+function pick(pp=P){let r=Math.random(),a=0;for(let i=0;i<pp.length;i++){a+=pp[i];if(r<a)return i}return 0}
+const freeLeft=()=>me?Math.max(0,FREE_MS-(Date.now()-(me.lastFree||0))):FREE_MS;
+const mmss=ms=>{const t=Math.ceil(ms/1000);return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
+function kBtnUI(){const c=KC[kSel];if(kBusy)return;
+  if(c.free){const l=freeLeft();$('kBtn').disabled=!me||l>0;$('kBtn').textContent=l>0?`Free in ${mmss(l)}`:'Open free crate'}
+  else{$('kBtn').disabled=false;$('kBtn').textContent=`Open · ${fmt(c.price)}`}}
+function freeUI(){const l=freeLeft();$('freeBtn').disabled=!me||l>0;$('freeBtn').textContent=me&&l>0?`Free in ${mmss(l)}`:'Free case';
+  $('freeBtn').classList.toggle('ready',!!me&&l==0);kBtnUI()}
+setInterval(freeUI,1000);
+$('freeBtn').onclick=()=>{location.hash='cases';if(!kBusy){kSel=0;$('kStrip').innerHTML='';$('kStrip').style.transform='';kDraw()}};
+function kDraw(){$('kList').innerHTML=KC.map((c,i)=>`<button data-c="${i}" aria-pressed="${i==kSel}"><span>${c.n}</span><span class="num" style="color:${c.free?'var(--win)':'var(--glow)'}">${c.free?'FREE':fmt(c.price)}</span></button>`).join('');
+  const c=KC[kSel],pp=c.p||P;$('kDrops').innerHTML=c.items.map((_,i)=>itHTML(c,i,` · ${(pp[i]*100).toFixed(1)}%`)).join('');
+  kBtnUI();if(!$('kStrip').children.length)$('kStrip').innerHTML=Array.from({length:14},()=>itHTML(c,pick(pp))).join('')}
 $('kList').onclick=e=>{const b=e.target.closest('[data-c]');if(!b||kBusy)return;kSel=+b.dataset.c;$('kStrip').innerHTML='';$('kStrip').style.transform='';kDraw()};
-$('kBtn').onclick=()=>{if(kBusy)return;const c=CR[kSel];if(!take(c.price))return;kBusy=true;$('kBtn').disabled=true;$('kRes').textContent='';
-  const win=pick(),items=Array.from({length:52},(_,i)=>i==44?win:(Math.random()<.12?4+Math.floor(Math.random()*2):pick())),s=$('kStrip');
+$('kBtn').onclick=()=>{if(kBusy)return;const c=KC[kSel],pp=c.p||P;
+  if(c.free){if(!me||freeLeft()>0)return;me.lastFree=Date.now();save()}else if(!take(c.price))return;
+  kBusy=true;$('kBtn').disabled=true;$('kRes').textContent='';
+  const win=pick(pp),items=Array.from({length:52},(_,i)=>i==44?win:(Math.random()<.12?4+Math.floor(Math.random()*2):pick(pp))),s=$('kStrip');
   s.innerHTML=items.map(i=>itHTML(c,i)).join('');s.style.transition='none';s.style.transform='translateX(0)';void s.offsetWidth;
   const rw=$('kReel').clientWidth,off=44*116+55+(Math.random()-.5)*90-rw/2;
   s.style.transition=RM?'none':'transform 5s cubic-bezier(.06,.72,.08,1)';s.style.transform=`translateX(${-off}px)`;SFX.bet();spinTicks(5000,44);
-  setTimeout(()=>{kBusy=false;$('kBtn').disabled=false;const el=s.children[44];el.classList.add('won');
-    const r=el.getBoundingClientRect(),v=BASE[win]*c.x;if(win>=3)burst(r.left+r.width/2,r.top+r.height/2,30,[RAR[win],'#fff'],6);
-    settle('cases',c.price,v);result('kRes',v>=c.price,`${c.items[win]}: ${fmt(v)} scrap`)},RM?100:5200)};
-kDraw();
+  setTimeout(()=>{kBusy=false;const el=s.children[44];el.classList.add('won');
+    const r=el.getBoundingClientRect(),v=ival(c,win);if(win>=3)burst(r.left+r.width/2,r.top+r.height/2,30,[RAR[win],'#fff'],6);
+    settle('cases',c.price,v);result('kRes',v>=c.price,`${c.items[win]}: ${fmt(v)} scrap`);freeUI()},RM?100:5200)};
+kDraw();freeUI();
 
 /* ---------- case battles ---------- */
 const BOTS=['Bot Naked','Bot Roofcamper','Bot Zerg','Bot Bambi','Bot Doorcamper','Bot Oilrig'];
